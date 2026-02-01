@@ -21,11 +21,17 @@ uv run ruff check src/ tests/ scripts/
 # Verify PyTorch installation
 uv run python -c "import torch; print(torch.__version__, torch.cuda.is_available(), torch.backends.mps.is_available())"
 
+# Run full pipeline (download → pretrain → evaluate → ablation)
+uv run python scripts/run_pipeline.py
+
+# Quick validation run (5 pretrain epochs)
+uv run python scripts/run_pipeline.py --quick
+
 # Pretrain (MoCo v2)
 uv run python scripts/pretrain.py --config configs/default.yaml
 
 # Evaluate
-uv run python scripts/evaluate.py --config configs/default.yaml --mode linear_probe --label_fraction 0.1
+uv run python scripts/evaluate.py --config configs/default.yaml --mode linear_probe
 
 # Run augmentation ablation
 uv run python scripts/ablation.py --config configs/augmentation_ablation.yaml

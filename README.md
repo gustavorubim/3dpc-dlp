@@ -30,26 +30,46 @@ uv run python -c "import torch; print(torch.__version__, torch.cuda.is_available
 
 ## Quick Start
 
-Run the full pipeline (download → pretrain → evaluate → ablation):
+### Full Pipeline
+
+`run_pipeline.py` orchestrates the entire experiment in 5 stages: download dataset → SSL pretrain → evaluate (linear probe, fine-tune, retrieval, robustness) → augmentation ablation → scratch baseline.
 
 ```bash
+# Run everything (200 pretrain epochs, full evaluation)
 uv run python scripts/run_pipeline.py
+
+# Quick validation run (5 pretrain epochs, 10 eval epochs)
+uv run python scripts/run_pipeline.py --quick
+
+# Skip specific stages
+uv run python scripts/run_pipeline.py --skip_pretrain          # use existing checkpoint
+uv run python scripts/run_pipeline.py --skip_ablation          # skip augmentation ablation
+uv run python scripts/run_pipeline.py --skip_eval              # skip evaluation suite
+uv run python scripts/run_pipeline.py --skip_pretrain --skip_ablation  # combine flags
+
+# Use a custom config
+uv run python scripts/run_pipeline.py --config configs/default.yaml --ssl.epochs=50
 ```
 
-Or run individual stages:
+The pipeline prints a summary table at the end showing pass/fail status for each stage and evaluation metrics. Results are saved to `results/`.
+
+### Individual Stages
 
 ```bash
 # Pretrain with MoCo v2
 uv run python scripts/pretrain.py --config configs/default.yaml
 
-# Evaluate (linear probe at 10% labels)
+# Evaluate (all modes: linear_probe, finetune, retrieval, robustness)
 uv run python scripts/evaluate.py --config configs/default.yaml --mode linear_probe
+uv run python scripts/evaluate.py --config configs/default.yaml --mode all --checkpoint.resume=checkpoints/checkpoint_0199.pt
 
 # Run augmentation ablation study
 uv run python scripts/ablation.py --config configs/augmentation_ablation.yaml
 ```
 
-Override any config value from the CLI with dot notation:
+### CLI Overrides
+
+Override any config value with dot notation:
 
 ```bash
 uv run python scripts/pretrain.py --config configs/default.yaml --ssl.epochs=50 --ssl.batch_size=64 --augmentation.policy=P2

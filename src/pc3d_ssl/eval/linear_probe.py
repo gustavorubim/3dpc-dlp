@@ -62,8 +62,14 @@ class LinearProbeEvaluator:
         weight_decay: float = 0.0,
         batch_size: int = 256,
         num_workers: int = 4,
+        logger=None,
+        log_prefix: str = "linear_probe",
     ) -> dict:
         """Run linear probe evaluation.
+
+        Args:
+            logger: Optional Logger instance for TensorBoard logging.
+            log_prefix: Prefix for TensorBoard tags.
 
         Returns:
             Dict with 'accuracy', 'per_class_accuracy', 'loss_history'.
@@ -109,6 +115,8 @@ class LinearProbeEvaluator:
         scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs)
         criterion = nn.CrossEntropyLoss()
 
+        tag = f"{log_prefix}/frac_{label_fraction:.2f}/seed_{seed}"
+
         loss_history = []
         for epoch in range(epochs):
             self.classifier.train()
@@ -117,16 +125,21 @@ class LinearProbeEvaluator:
             epoch_loss = 0.0
             n_batches = 0
             for i in range(0, len(train_feat_t), batch_size):
-                idx = perm[i : i + batch_size]
-                logits = self.classifier(train_feat_t[idx])
-                loss = criterion(logits, train_lab_t[idx])
+                batch_idx = perm[i : i + batch_size]
+                logits = self.classifier(train_feat_t[batch_idx])
+                loss = criterion(logits, train_lab_t[batch_idx])
                 optimizer.zero_grad()
                 loss.backward()
                 optimizer.step()
                 epoch_loss += loss.item()
                 n_batches += 1
             scheduler.step()
-            loss_history.append(epoch_loss / max(n_batches, 1))
+            avg_loss = epoch_loss / max(n_batches, 1)
+            loss_history.append(avg_loss)
+
+            if logger is not None:
+                logger.log_scalar(f"{tag}/train_loss", avg_loss, epoch)
+                logger.log_scalar(f"{tag}/lr", optimizer.param_groups[0]["lr"], epoch)
 
         # Evaluate
         self.classifier.eval()
@@ -144,6 +157,10 @@ class LinearProbeEvaluator:
                     per_class_acc.append((preds[mask] == c).float().mean().item())
                 else:
                     per_class_acc.append(0.0)
+
+        if logger is not None:
+            logger.log_scalar(f"{tag}/test_accuracy", accuracy, epochs)
+            logger.log_scalar(f"{tag}/mean_class_accuracy", np.mean(per_class_acc), epochs)
 
         return {
             "accuracy": accuracy,
