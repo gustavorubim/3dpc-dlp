@@ -1,5 +1,6 @@
 """Entry point for SSL pretraining (MoCo v2 or SimCLR)."""
 
+import math
 import sys
 import time
 from pathlib import Path
@@ -13,63 +14,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 from pc3d_ssl.data.augmentations import build_augmentation
 from pc3d_ssl.data.modelnet40 import ModelNet40Dataset
-from pc3d_ssl.models.pointnet import PointNetEncoder
-from pc3d_ssl.models.projection_head import ProjectionHead
-from pc3d_ssl.models.transformer import SetTransformerEncoder
-from pc3d_ssl.ssl.moco import MoCoV2
-from pc3d_ssl.ssl.simclr import SimCLR
+from pc3d_ssl.models import ProjectionHead, build_encoder, build_ssl_model
 from pc3d_ssl.utils.checkpoint import find_latest_checkpoint, load_checkpoint, save_checkpoint
 from pc3d_ssl.utils.config import load_config
 from pc3d_ssl.utils.device import get_device, get_recommended_batch_size
 from pc3d_ssl.utils.logging import Logger
 from pc3d_ssl.utils.reproducibility import set_seed
-
-
-def build_encoder(config: dict) -> torch.nn.Module:
-    """Build encoder from config."""
-    encoder_type = config.get("model", {}).get("encoder", "pointnet")
-    feature_dim = config.get("model", {}).get("feature_dim", 1024)
-
-    if encoder_type == "pointnet":
-        pn_cfg = config.get("model", {}).get("pointnet", {})
-        return PointNetEncoder(feature_dim=feature_dim, use_tnet=pn_cfg.get("use_tnet", False))
-    elif encoder_type == "transformer":
-        tf_cfg = config.get("model", {}).get("transformer", {})
-        return SetTransformerEncoder(
-            feature_dim=feature_dim,
-            num_layers=tf_cfg.get("num_layers", 2),
-            num_heads=tf_cfg.get("num_heads", 4),
-            dim=tf_cfg.get("dim", 256),
-            dropout=tf_cfg.get("dropout", 0.0),
-        )
-    else:
-        raise ValueError(f"Unknown encoder type: {encoder_type}")
-
-
-def build_ssl_model(config: dict, encoder, proj_head, device) -> torch.nn.Module:
-    """Build SSL framework from config."""
-    method = config.get("ssl", {}).get("method", "moco")
-
-    if method == "moco":
-        moco_cfg = config.get("ssl", {}).get("moco", {})
-        model = MoCoV2(
-            encoder=encoder,
-            projection_head=proj_head,
-            queue_size=moco_cfg.get("queue_size", 4096),
-            momentum=moco_cfg.get("momentum_coeff", 0.999),
-            temperature=moco_cfg.get("temperature", 0.07),
-        )
-    elif method == "simclr":
-        simclr_cfg = config.get("ssl", {}).get("simclr", {})
-        model = SimCLR(
-            encoder=encoder,
-            projection_head=proj_head,
-            temperature=simclr_cfg.get("temperature", 0.5),
-        )
-    else:
-        raise ValueError(f"Unknown SSL method: {method}")
-
-    return model.to(device)
 
 
 def main():
@@ -139,7 +89,7 @@ def main():
         if epoch < warmup_epochs:
             return (epoch + 1) / warmup_epochs
         progress = (epoch - warmup_epochs) / max(1, epochs - warmup_epochs)
-        return 0.5 * (1.0 + __import__("math").cos(__import__("math").pi * progress))
+        return 0.5 * (1.0 + math.cos(math.pi * progress))
 
     scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda)
 

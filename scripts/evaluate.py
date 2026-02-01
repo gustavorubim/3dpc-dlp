@@ -15,11 +15,11 @@ from pc3d_ssl.eval.finetune import FinetuneEvaluator
 from pc3d_ssl.eval.linear_probe import LinearProbeEvaluator
 from pc3d_ssl.eval.retrieval import RetrievalEvaluator
 from pc3d_ssl.eval.robustness import RobustnessEvaluator
+from pc3d_ssl.models import build_encoder
 from pc3d_ssl.utils.checkpoint import load_checkpoint
 from pc3d_ssl.utils.config import load_config
 from pc3d_ssl.utils.device import get_device
 from pc3d_ssl.utils.reproducibility import set_seed
-from scripts.pretrain import build_encoder
 
 
 def load_pretrained_encoder(config: dict, checkpoint_path: str, device: torch.device):
