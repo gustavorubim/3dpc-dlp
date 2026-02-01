@@ -1,0 +1,182 @@
+# Augmentation ablation study configuration
+# Inherits from default.yaml for model/SSL settings
+
+seed: 42
+deterministic: true
+device: auto
+
+data:
+  dataset: modelnet40
+  data_dir: ~/.cache/pc3d_ssl
+  num_points: 1024
+  num_workers: 4
+
+model:
+  encoder: pointnet
+  feature_dim: 1024
+  pointnet:
+    use_tnet: false
+
+projection:
+  hidden_dim: 1024
+  output_dim: 128
+
+ssl:
+  method: moco
+  batch_size: auto
+  lr: 0.03
+  weight_decay: 0.0001
+  momentum: 0.9
+  moco:
+    queue_size: 4096
+    momentum_coeff: 0.999
+    temperature: 0.07
+
+ablation:
+  pretrain_epochs: 50  # Reduced for ablation (vs. 200 for full training)
+  eval_label_fractions: [0.05, 0.1]
+
+  experiments:
+    # === Single augmentation study ===
+    - name: "none"
+      augmentations: []
+
+    - name: "jitter_only"
+      augmentations:
+        - name: RandomJitter
+          sigma: 0.01
+          clip: 0.05
+
+    - name: "scale_only"
+      augmentations:
+        - name: RandomScale
+          low: 0.8
+          high: 1.2
+
+    - name: "translate_only"
+      augmentations:
+        - name: RandomTranslation
+          magnitude: 0.1
+
+    - name: "rotation_z_only"
+      augmentations:
+        - name: RandomRotation
+          axis: z
+          angle_range: 15.0
+
+    - name: "rotation_so3_only"
+      augmentations:
+        - name: RandomRotation
+          axis: so3
+          angle_range: 180.0
+
+    - name: "dropout_only"
+      augmentations:
+        - name: RandomPointDropout
+          max_ratio: 0.2
+
+    - name: "subsample_only"
+      augmentations:
+        - name: RandomSubsample
+          ratio: 0.8
+          method: random
+
+    - name: "shear_only"
+      augmentations:
+        - name: RandomShear
+          magnitude: 0.1
+
+    - name: "patch_dropout_only"
+      augmentations:
+        - name: LocalPatchDropout
+          num_patches: 5
+          k: 20
+
+    # === Combination study (greedy addition) ===
+    - name: "combo_scale_jitter"
+      augmentations:
+        - name: RandomScale
+          low: 0.8
+          high: 1.2
+        - name: RandomJitter
+          sigma: 0.01
+          clip: 0.05
+
+    - name: "combo_scale_jitter_translate"
+      augmentations:
+        - name: RandomScale
+          low: 0.8
+          high: 1.2
+        - name: RandomJitter
+          sigma: 0.01
+          clip: 0.05
+        - name: RandomTranslation
+          magnitude: 0.1
+
+    - name: "P1_conservative"
+      augmentations:
+        - name: RandomScale
+          low: 0.8
+          high: 1.2
+        - name: RandomTranslation
+          magnitude: 0.1
+        - name: RandomJitter
+          sigma: 0.01
+          clip: 0.05
+        - name: RandomRotation
+          axis: z
+          angle_range: 15.0
+
+    - name: "P2_aggressive"
+      augmentations:
+        - name: RandomRotation
+          axis: so3
+          angle_range: 180.0
+        - name: RandomSubsample
+          ratio: 0.8
+          method: random
+        - name: RandomPointDropout
+          max_ratio: 0.2
+        - name: RandomJitter
+          sigma: 0.02
+          clip: 0.1
+        - name: RandomScale
+          low: 0.7
+          high: 1.3
+
+    # === Magnitude study ===
+    - name: "jitter_low"
+      augmentations:
+        - name: RandomJitter
+          sigma: 0.005
+          clip: 0.02
+
+    - name: "jitter_high"
+      augmentations:
+        - name: RandomJitter
+          sigma: 0.05
+          clip: 0.15
+
+    - name: "scale_narrow"
+      augmentations:
+        - name: RandomScale
+          low: 0.9
+          high: 1.1
+
+    - name: "scale_wide"
+      augmentations:
+        - name: RandomScale
+          low: 0.6
+          high: 1.4
+
+    - name: "rotation_z_small"
+      augmentations:
+        - name: RandomRotation
+          axis: z
+          angle_range: 5.0
+
+    - name: "rotation_z_large"
+      augmentations:
+        - name: RandomRotation
+          axis: z
+          angle_range: 45.0

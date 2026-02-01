@@ -1,0 +1,127 @@
+# Default configuration for PC3D-SSL
+
+seed: 42
+deterministic: true
+
+# Device
+device: auto  # auto | cuda | mps | cpu
+
+# Data
+data:
+  dataset: modelnet40
+  data_dir: ~/.cache/pc3d_ssl
+  num_points: 1024
+  num_workers: 4
+
+# Augmentation policies
+augmentation:
+  # Policy P1 (conservative): scale + translate + jitter + small z-rotation
+  policy: P1
+  P1:
+    - name: RandomScale
+      low: 0.8
+      high: 1.2
+    - name: RandomTranslation
+      magnitude: 0.1
+    - name: RandomJitter
+      sigma: 0.01
+      clip: 0.05
+    - name: RandomRotation
+      axis: z
+      angle_range: 15.0
+  # Policy P2 (aggressive): SO(3) rotation + crop + dropout + jitter
+  P2:
+    - name: RandomRotation
+      axis: so3
+      angle_range: 180.0
+    - name: RandomSubsample
+      ratio: 0.8
+      method: random
+    - name: RandomPointDropout
+      max_ratio: 0.2
+    - name: RandomJitter
+      sigma: 0.02
+      clip: 0.1
+    - name: RandomScale
+      low: 0.7
+      high: 1.3
+
+# Model
+model:
+  encoder: pointnet  # pointnet | transformer
+  feature_dim: 1024
+  # PointNet specific
+  pointnet:
+    use_tnet: false
+  # Transformer specific
+  transformer:
+    num_layers: 2
+    num_heads: 4
+    dim: 256
+    dropout: 0.0
+
+# Projection head
+projection:
+  hidden_dim: 1024
+  output_dim: 128
+
+# SSL pretraining
+ssl:
+  method: moco  # moco | simclr
+  epochs: 200
+  batch_size: auto  # auto uses device recommendation
+  lr: 0.03
+  weight_decay: 0.0001
+  momentum: 0.9
+  warmup_epochs: 10
+  # MoCo specific
+  moco:
+    queue_size: 4096
+    momentum_coeff: 0.999
+    temperature: 0.07
+  # SimCLR specific
+  simclr:
+    temperature: 0.5
+
+# Linear probe evaluation
+linear_probe:
+  epochs: 100
+  lr: 30.0
+  weight_decay: 0.0
+  batch_size: 256
+  label_fractions: [0.01, 0.05, 0.1, 0.2, 0.5, 1.0]
+  num_seeds: 3
+
+# Fine-tuning evaluation
+finetune:
+  epochs: 200
+  lr: 0.001
+  weight_decay: 0.0001
+  batch_size: 32
+  label_fractions: [0.01, 0.05, 0.1, 0.2, 0.5, 1.0]
+  num_seeds: 3
+
+# Retrieval evaluation
+retrieval:
+  k_values: [1, 5, 20]
+  recall_at_k: [1, 5, 10]
+
+# Robustness evaluation
+robustness:
+  noise_sigmas: [0.01, 0.02, 0.05, 0.1]
+  dropout_ratios: [0.1, 0.3, 0.5]
+  rotation_angles: [15, 30, 45, 90, 180]
+
+# Logging
+logging:
+  log_dir: runs
+  experiment_name: default
+  use_wandb: false
+  wandb_project: pc3d-ssl
+  log_interval: 10  # log every N batches
+
+# Checkpointing
+checkpoint:
+  save_dir: checkpoints
+  save_interval: 20  # save every N epochs
+  resume: null  # path to checkpoint for resuming
