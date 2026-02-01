@@ -21,6 +21,7 @@ from pc3d_ssl.models.projection_head import ProjectionHead
 from pc3d_ssl.ssl.moco import MoCoV2
 from pc3d_ssl.utils.config import load_config
 from pc3d_ssl.utils.device import get_device, get_recommended_batch_size
+from pc3d_ssl.utils.logging import Logger
 from pc3d_ssl.utils.reproducibility import set_seed
 
 
@@ -103,6 +104,8 @@ def evaluate_encoder(
     config: dict,
     device: torch.device,
     label_fractions: list[float] = [0.05, 0.1],
+    logger=None,
+    log_prefix: str = "ablation",
 ) -> dict:
     """Evaluate an encoder via linear probe and retrieval."""
     data_cfg = config.get("data", {})
@@ -122,12 +125,18 @@ def evaluate_encoder(
     # Linear probe
     for frac in label_fractions:
         lp = LinearProbeEvaluator(encoder=copy.deepcopy(encoder), feature_dim=feature_dim, device=device)
-        r = lp.evaluate(train_dataset, test_dataset, label_fraction=frac, epochs=50, lr=30.0)
+        r = lp.evaluate(
+            train_dataset, test_dataset, label_fraction=frac, epochs=50, lr=30.0,
+            logger=logger, log_prefix=f"{log_prefix}/linear_probe",
+        )
         results[f"linear_probe_{frac}"] = r["accuracy"]
 
     # Retrieval
     ret = RetrievalEvaluator(encoder=encoder, device=device)
-    ret_results = ret.evaluate(train_dataset, test_dataset, k_values=[1, 5], recall_at_k=[1, 10])
+    ret_results = ret.evaluate(
+        train_dataset, test_dataset, k_values=[1, 5], recall_at_k=[1, 10],
+        logger=logger, log_prefix=f"{log_prefix}/retrieval",
+    )
     results["knn_1"] = ret_results["knn_accuracy"][1]
     results["recall_10"] = ret_results["recall_at_k"][10]
 
@@ -155,6 +164,15 @@ def main():
     results_dir = Path(config.get("results_dir", "results")) / "ablation"
     results_dir.mkdir(parents=True, exist_ok=True)
 
+    log_cfg = config.get("logging", {})
+    logger = Logger(
+        log_dir=log_cfg.get("log_dir", "runs"),
+        experiment_name=log_cfg.get("experiment_name", "ablation"),
+        use_wandb=log_cfg.get("use_wandb", False),
+        wandb_project=log_cfg.get("wandb_project", "pc3d-ssl"),
+        wandb_config=config,
+    )
+
     all_results = []
     for exp in experiments:
         exp_name = exp["name"]
@@ -167,7 +185,8 @@ def main():
         encoder = pretrain_with_augmentation(aug_config, config, device, epochs=pretrain_epochs)
         pretrain_time = time.time() - t0
 
-        metrics = evaluate_encoder(encoder, config, device, label_fractions)
+        exp_prefix = f"ablation/{exp_name}"
+        metrics = evaluate_encoder(encoder, config, device, label_fractions, logger=logger, log_prefix=exp_prefix)
         metrics["experiment"] = exp_name
         metrics["pretrain_time_s"] = pretrain_time
         metrics["augmentations"] = [a["name"] for a in aug_config]
@@ -190,6 +209,7 @@ def main():
             for r in all_results:
                 writer.writerow({k: v for k, v in r.items() if k in fieldnames})
 
+    logger.close()
     print(f"\nAblation results saved to {results_dir}")
 
 

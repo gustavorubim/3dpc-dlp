@@ -40,8 +40,14 @@ class RetrievalEvaluator:
         recall_at_k: list[int] = [1, 5, 10],
         batch_size: int = 256,
         num_workers: int = 4,
+        logger=None,
+        log_prefix: str = "retrieval",
     ) -> dict:
         """Run retrieval evaluation.
+
+        Args:
+            logger: Optional Logger instance for TensorBoard logging.
+            log_prefix: Prefix for TensorBoard tags.
 
         Returns:
             Dict with knn_accuracy, recall_at_k, mAP, and qualitative examples.
@@ -90,6 +96,13 @@ class RetrievalEvaluator:
 
         # Qualitative examples: 5 random queries with their top-5 neighbors
         examples = self._get_examples(test_labels, top_k_labels, top_k_idx, n_examples=5)
+
+        if logger is not None:
+            for k, acc in knn_results.items():
+                logger.log_scalar(f"{log_prefix}/knn_accuracy_k{k}", acc, 0)
+            for k, rec in recall_results.items():
+                logger.log_scalar(f"{log_prefix}/recall_at_{k}", rec, 0)
+            logger.log_scalar(f"{log_prefix}/mAP", mAP, 0)
 
         return {
             "knn_accuracy": knn_results,

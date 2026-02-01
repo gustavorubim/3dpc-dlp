@@ -40,8 +40,14 @@ class FinetuneEvaluator:
         weight_decay: float = 1e-4,
         batch_size: int = 32,
         num_workers: int = 4,
+        logger=None,
+        log_prefix: str = "finetune",
     ) -> dict:
         """Run fine-tuning evaluation.
+
+        Args:
+            logger: Optional Logger instance for TensorBoard logging.
+            log_prefix: Prefix for TensorBoard tags.
 
         Returns:
             Dict with 'accuracy', 'per_class_accuracy', 'loss_history'.
@@ -74,6 +80,8 @@ class FinetuneEvaluator:
         scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs)
         criterion = nn.CrossEntropyLoss()
 
+        tag = f"{log_prefix}/frac_{label_fraction:.2f}/seed_{seed}"
+
         loss_history = []
         best_acc = 0.0
         best_state = None
@@ -97,11 +105,18 @@ class FinetuneEvaluator:
                 n_batches += 1
 
             scheduler.step()
-            loss_history.append(epoch_loss / max(n_batches, 1))
+            avg_loss = epoch_loss / max(n_batches, 1)
+            loss_history.append(avg_loss)
+
+            if logger is not None:
+                logger.log_scalar(f"{tag}/train_loss", avg_loss, epoch)
+                logger.log_scalar(f"{tag}/lr", optimizer.param_groups[0]["lr"], epoch)
 
             # Periodic eval for best model selection
             if (epoch + 1) % 10 == 0 or epoch == epochs - 1:
                 acc = self._test_accuracy(test_loader)
+                if logger is not None:
+                    logger.log_scalar(f"{tag}/test_accuracy", acc, epoch)
                 if acc > best_acc:
                     best_acc = acc
                     best_state = {
@@ -118,6 +133,11 @@ class FinetuneEvaluator:
 
         # Final evaluation
         accuracy, per_class_acc = self._full_eval(test_loader)
+
+        if logger is not None:
+            logger.log_scalar(f"{tag}/final_accuracy", accuracy, epochs)
+            logger.log_scalar(f"{tag}/final_mean_class_accuracy", np.mean(per_class_acc), epochs)
+            logger.log_scalar(f"{tag}/best_accuracy", best_acc, epochs)
 
         return {
             "accuracy": accuracy,

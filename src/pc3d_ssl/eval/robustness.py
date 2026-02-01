@@ -60,8 +60,14 @@ class RobustnessEvaluator:
         rotation_angles: list[float] = [15, 30, 45, 90, 180],
         batch_size: int = 256,
         num_workers: int = 4,
+        logger=None,
+        log_prefix: str = "robustness",
     ) -> dict:
         """Run robustness evaluation across corruption types and severities.
+
+        Args:
+            logger: Optional Logger instance for TensorBoard logging.
+            log_prefix: Prefix for TensorBoard tags.
 
         Returns:
             Dict with corruption type -> {severity: accuracy}.
@@ -136,6 +142,18 @@ class RobustnessEvaluator:
 
         # Summary table
         results["summary"] = self._make_summary(results)
+
+        if logger is not None:
+            logger.log_scalar(f"{log_prefix}/clean_accuracy", clean_acc, 0)
+            for sigma, acc in noise_results.items():
+                logger.log_scalar(f"{log_prefix}/gaussian_noise/sigma_{sigma}", acc, 0)
+            for ratio, acc in dropout_results.items():
+                logger.log_scalar(f"{log_prefix}/point_dropout/ratio_{ratio}", acc, 0)
+            for angle, acc in rotation_z_results.items():
+                logger.log_scalar(f"{log_prefix}/rotation_z/angle_{angle}", acc, 0)
+            for angle, acc in rotation_so3_results.items():
+                logger.log_scalar(f"{log_prefix}/rotation_so3/angle_{angle}", acc, 0)
+
         return results
 
     @staticmethod
