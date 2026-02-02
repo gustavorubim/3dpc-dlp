@@ -22,7 +22,7 @@ def get_recommended_batch_size(device: torch.device | None = None) -> int:
         device = get_device()
 
     if device.type == "cuda":
-        mem_gb = torch.cuda.get_device_properties(0).total_mem / (1024**3)
+        mem_gb = torch.cuda.get_device_properties(0).total_memory / (1024**3)
         if mem_gb >= 20:
             return 128
         if mem_gb >= 10:
